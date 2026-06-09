@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="iCode">
+<meta name="theme-color" content="#060910">
+<meta name="description" content="iCode — iPhone IDE. Code anywhere.">
+
+<!-- PWA Icons -->
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+
+<title>iCode</title>
+
+<style>
+/* ── Reset & Base ── */
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:#060910;}
+:root{
+  --bg:#060910; --surf:#0c1118; --surf2:#101720;
+  --bd:#141f2e; --muted:#1e3348; --dim:#3d5472;
+  --text:#c8d8ea; --ac:#38bdf8; --green:#34d399;
+  --amber:#fbbf24; --red:#f87171;
+  --sbg:#093554; --sfg:#7ab8d8;
+  --font:'JetBrains Mono','Fira Code',monospace;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+body{font-family:var(--font);color:var(--text);-webkit-font-smoothing:antialiased;}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:2px;}
+button{cursor:pointer;font-family:var(--font);}
+input,textarea{font-family:var(--font);-webkit-user-select:text!important;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.fu{animation:fadeUp .18s ease;}
+.pulse{animation:pulse 1.5s ease infinite;}
+
+/* ── Layout ── */
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;}
+#topbar{height:52px;padding-top:var(--safe-top);background:var(--surf);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding-left:12px;padding-right:12px;gap:8px;flex-shrink:0;}
+#body{flex:1;display:flex;overflow:hidden;}
+#actbar{width:46px;background:var(--surf);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:1px;flex-shrink:0;}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+#viewbar{height:36px;background:var(--surf);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 10px;gap:4px;flex-shrink:0;}
+#content{flex:1;display:flex;overflow:hidden;position:relative;}
+#statusbar{height:calc(22px + var(--safe-bottom));padding-bottom:var(--safe-bottom);background:var(--sbg);display:flex;align-items:center;padding-left:12px;padding-right:12px;font-size:11px;color:var(--sfg);gap:12px;flex-shrink:0;}
+#bottom-panel{height:185px;background:var(--bg);border-top:1px solid var(--bd);display:flex;flex-direction:column;flex-shrink:0;}
+#panel-tabs{height:32px;display:flex;align-items:center;border-bottom:1px solid var(--bd);padding:0 10px;gap:4px;flex-shrink:0;}
+
+/* ── Sidebar ── */
+#sidebar{width:204px;background:var(--surf);border-right:1px solid var(--bd);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+#sidebar-head{padding:10px 14px 6px;display:flex;align-items:center;justify-content:space-between;}
+#sidebar-head span{font-size:9.5px;font-weight:700;color:var(--dim);letter-spacing:1.8px;text-transform:uppercase;}
+#file-list{flex:1;overflow-y:auto;}
+.file-item{display:flex;align-items:center;gap:6px;padding:5px 12px 5px 24px;cursor:pointer;font-size:12.5px;border-left:2px solid transparent;transition:all .12s;}
+.file-item.active{background:rgba(56,189,248,.08);color:var(--ac);border-left-color:var(--ac);}
+.file-item:not(.active){color:var(--text);}
+
+/* ── Editor pane ── */
+#editor-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#monaco-frame{flex:1;border:none;width:100%;display:block;}
+#symbar{height:42px;background:var(--surf);border-top:1px solid var(--bd);display:flex;align-items:center;padding:0 8px;gap:4px;overflow-x:auto;flex-shrink:0;scrollbar-width:none;}
+#symbar::-webkit-scrollbar{display:none;}
+.sym-btn{padding:5px 10px;background:var(--surf2);border:1px solid var(--muted);border-radius:6px;color:var(--ac);font-size:12px;font-family:var(--font);flex-shrink:0;}
+
+/* ── Preview pane ── */
+#preview-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+#preview-bar{padding:5px 8px;background:var(--surf);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:6px;flex-shrink:0;}
+#preview-url{flex:1;background:var(--surf2);border:1px solid var(--muted);border-radius:7px;padding:4px 10px;font-size:11px;color:var(--dim);}
+#preview-frame{flex:1;border:none;width:100%;background:#fff;}
+
+/* ── GitHub panel ── */
+#gh-panel{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+.gh-btn{padding:9px 14px;border-radius:9px;border:none;font-size:13px;font-weight:600;font-family:var(--font);display:flex;align-items:center;gap:8px;cursor:pointer;}
+.gh-btn.primary{background:linear-gradient(135deg,#1f2937,#374151);color:#fff;border:1px solid #4b5563;}
+.gh-btn.accent{background:linear-gradient(135deg,#0369a1,#0ea5e9);color:#fff;}
+.gh-btn.green{background:linear-gradient(135deg,#059669,#10b981);color:#fff;}
+.gh-btn.danger{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:var(--red);}
+.repo-item{padding:10px 12px;background:var(--surf2);border:1px solid var(--bd);border-radius:10px;cursor:pointer;transition:border-color .15s;}
+.repo-item:hover{border-color:var(--ac);}
+.repo-name{font-size:13px;font-weight:600;color:var(--text);}
+.repo-desc{font-size:11px;color:var(--dim);margin-top:2px;}
+.repo-meta{font-size:10px;color:var(--dim);margin-top:4px;display:flex;gap:10px;}
+
+/* ── Modals ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(8px);}
+.modal{background:var(--surf);border:1px solid var(--muted);border-radius:18px;padding:22px;width:290px;box-shadow:0 40px 80px rgba(0,0,0,.8);}
+.modal-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.modal-input{width:100%;background:var(--surf2);border:1px solid var(--muted);border-radius:9px;padding:9px 12px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;margin-bottom:10px;}
+.modal-row{display:flex;gap:8px;}
+.btn-cancel{flex:1;padding:9px;border-radius:9px;background:transparent;border:1px solid var(--muted);color:var(--dim);font-size:12.5px;}
+.btn-ok{flex:1;padding:9px;border-radius:9px;background:linear-gradient(135deg,#0369a1,#0ea5e9);border:none;color:#fff;font-size:12.5px;font-weight:700;}
+.btn-del{flex:1;padding:9px;border-radius:9px;background:linear-gradient(135deg,#7f1d1d,#ef4444);border:none;color:#fff;font-size:12.5px;font-weight:700;}
+
+/* ── Buttons & pills ── */
+.pill{padding:4px 11px;border-radius:7px;border:none;font-size:11.5px;font-family:var(--font);display:flex;align-items:center;gap:5px;transition:all .15s;}
+.pill.on{background:rgba(56,189,248,.1);color:var(--ac);}
+.pill.off{background:transparent;color:var(--dim);}
+.act-btn{width:40px;height:40px;border-radius:10px;border:none;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.act-btn.on{background:rgba(56,189,248,.1);color:var(--ac);}
+.act-btn.off{background:transparent;color:var(--muted);}
+.run-btn{background:linear-gradient(135deg,#059669,#10b981);border:none;border-radius:9px;padding:7px 14px;color:#fff;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(16,185,129,.3);flex-shrink:0;}
+.save-pill{position:absolute;top:9px;right:10px;padding:4px 11px;border-radius:20px;font-size:11px;font-family:var(--font);display:flex;align-items:center;gap:5px;z-index:10;backdrop-filter:blur(8px);cursor:pointer;}
+.save-pill.dirty{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.25);color:var(--amber);}
+.save-pill.clean{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.18);color:var(--green);}
+.tag{font-size:8.5px;font-weight:800;opacity:.8;}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.dirty-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);flex-shrink:0;}
+.logo-box{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:calc(80px + var(--safe-bottom));left:50%;transform:translateX(-50%);background:var(--surf);border:1px solid var(--muted);border-radius:12px;padding:10px 18px;font-size:12.5px;color:var(--text);display:none;z-index:1000;white-space:nowrap;box-shadow:0 8px 32px rgba(0,0,0,.5);}
+
+/* ── GitHub status ── */
+.gh-user{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surf2);border:1px solid var(--bd);border-radius:10px;}
+.gh-avatar{width:36px;height:36px;border-radius:50%;border:2px solid var(--ac);}
+.status-dot{width:8px;height:8px;border-radius:50%;}
+.status-dot.green{background:var(--green);}
+.status-dot.red{background:var(--red);}
+.status-dot.amber{background:var(--amber);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="logo-box">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+    </div>
+    <div style="display:flex;flex-direction:column;margin-right:4px">
+      <span style="font-size:13px;font-weight:700;letter-spacing:-.3px;color:var(--text);line-height:1">iCode</span>
+      <span id="monaco-status" style="font-size:8.5px;color:var(--amber);letter-spacing:.5px;font-weight:600;line-height:1.4">Loading...</span>
+    </div>
+    <!-- File tabs -->
+    <div id="tabs" style="display:flex;gap:2px;flex:1;overflow-x:auto;align-items:center;scrollbar-width:none;"></div>
+    <!-- Controls -->
+    <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+      <button onclick="sendMonaco({type:'find'})" class="act-btn off" style="width:32px;height:32px;" title="Find">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      </button>
+      <button onclick="changeFontSize(-1)" class="act-btn off" style="width:26px;height:26px;font-size:13px;font-weight:700;">A-</button>
+      <button onclick="changeFontSize(1)"  class="act-btn off" style="width:26px;height:26px;font-size:13px;font-weight:700;">A+</button>
+      <button onclick="showShortcuts()" class="act-btn off" style="width:32px;height:32px;" title="Shortcuts">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h8"/></svg>
+      </button>
+      <button onclick="handleRun()" class="run-btn">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="#fff" stroke="none"><polygon points="5,3 19,12 5,21"/></svg>
+        Run
+      </button>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div id="body">
+
+    <!-- Activity Bar -->
+    <div id="actbar">
+      <button class="act-btn" id="btn-files" onclick="togglePanel('files')" title="Files">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9zM13 2v7h7"/></svg>
+      </button>
+      <button class="act-btn" id="btn-github" onclick="togglePanel('github')" title="GitHub">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+      </button>
+      <button class="act-btn" id="btn-git" onclick="togglePanel('git')" title="Git">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v3a6 6 0 006 6h0M18 15v-3"/></svg>
+      </button>
+      <div style="flex:1"></div>
+      <!-- Theme buttons -->
+      <button onclick="setTheme('dark')"    id="th-dark"    class="act-btn" style="width:34px;height:34px;" title="Dark">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+      </button>
+      <button onclick="setTheme('light')"   id="th-light"   class="act-btn" style="width:34px;height:34px;" title="Light">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+      <button onclick="setTheme('monokai')" id="th-monokai" class="act-btn" style="width:34px;height:34px;" title="Monokai">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 22a10 10 0 110-20 10 10 0 010 20zM7 14s1 1 5 1 5-1 5-1M9 9h.01M15 9h.01"/></svg>
+      </button>
+      <div style="height:6px"></div>
+      <button class="act-btn off" style="width:40px;height:40px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </button>
+    </div>
+
+    <!-- Sidebar -->
+    <div id="sidebar" style="display:none;">
+      <div id="sidebar-head">
+        <span id="sidebar-label">Explorer</span>
+        <button onclick="showNewFileModal()" style="background:transparent;border:none;color:var(--dim);display:flex;padding:2px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+      <div id="sidebar-content" style="flex:1;overflow-y:auto;"></div>
+    </div>
+
+    <!-- Main area -->
+    <div id="main">
+      <!-- View bar -->
+      <div id="viewbar">
+        <button class="pill on" id="vb-editor"  onclick="setView('editor')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg> Editor
+        </button>
+        <button class="pill off" id="vb-preview" onclick="setView('preview')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Preview
+        </button>
+        <button class="pill off" id="vb-split"   onclick="setView('split')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="8" height="18" rx="1.5"/><rect x="13" y="3" width="8" height="18" rx="1.5"/></svg> Split
+        </button>
+        <div style="flex:1"></div>
+        <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim);cursor:pointer;">
+          <input type="checkbox" id="auto-run-cb" onchange="toggleAutoRun(this)" style="accent-color:var(--ac);width:13px;height:13px;"> Auto
+        </label>
+      </div>
+
+      <!-- Content area -->
+      <div id="content">
+        <!-- Editor pane — always mounted -->
+        <div id="editor-wrap" style="flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;">
+          <iframe id="monaco-frame" sandbox="allow-scripts allow-same-origin" title="monaco"></iframe>
+          <button class="save-pill clean" id="save-pill" onclick="saveActive()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Saved
+          </button>
+          <!-- Swipeable symbol bar -->
+          <div id="symbar"></div>
+        </div>
+
+        <!-- Preview pane — always mounted -->
+        <div id="preview-wrap" style="display:none;flex:1;flex-direction:column;">
+          <div id="preview-bar">
+            <div id="preview-url">localhost:5173</div>
+            <button onclick="handleRun()" style="background:transparent;border:none;color:var(--dim);display:flex;padding:4px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            </button>
+          </div>
+          <iframe id="preview-frame" sandbox="allow-scripts" title="preview"></iframe>
+        </div>
+      </div>
+
+      <!-- Bottom panel -->
+      <div id="bottom-panel">
+        <div id="panel-tabs">
+          <button class="pill on" id="pt-terminal" onclick="setBottomTab('terminal')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> Terminal
+          </button>
+          <button class="pill off" id="pt-console" onclick="setBottomTab('console')">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg> Console
+            <span id="console-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;font-size:9px;padding:1px 5px;font-weight:700;margin-left:2px;"></span>
+          </button>
+          <div style="flex:1"></div>
+          <button id="clear-btn" onclick="clearBottom()" style="background:transparent;border:none;color:var(--dim);font-size:11px;font-family:var(--font);padding:2px 6px;">Clear</button>
+          <button onclick="toggleBottomPanel()" style="background:transparent;border:none;color:var(--dim);display:flex;margin-left:4px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div id="terminal-out" style="flex:1;overflow-y:auto;padding:6px 14px;font-size:12.5px;"></div>
+        <div id="console-out"  style="flex:1;overflow-y:auto;display:none;font-size:12px;"></div>
+        <div id="term-input-row" style="display:flex;align-items:center;padding:6px 12px;border-top:1px solid var(--bd);gap:8px;flex-shrink:0;">
+          <span style="color:var(--green);font-size:14px;font-weight:600;">$</span>
+          <input id="term-input" placeholder="enter command…" autocorrect="off" autocapitalize="off"
+            style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:12.5px;font-family:var(--font);"
+            onkeydown="if(event.key==='Enter')runCmd()">
+          <button onclick="runCmd()" style="background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.2);border-radius:7px;padding:4px 12px;color:var(--green);font-size:13px;font-family:var(--font);font-weight:600;">↵</button>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div id="statusbar">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 9v3a6 6 0 006 6h0M18 15v-3"/></svg>
+        <span id="sb-branch">main</span>
+        <span style="opacity:.3">│</span>
+        <span id="sb-lang" style="font-weight:600;">JS</span>
+        <span style="opacity:.3">│</span>
+        <span id="sb-fontsize">13px</span>
+        <span style="opacity:.3">│</span>
+        <span id="sb-gh" style="font-weight:600;color:var(--dim);">Not connected</span>
+        <div style="flex:1"></div>
+        <span id="sb-monaco" style="font-weight:600;color:var(--amber);">Monaco loading...</span>
+        <span style="opacity:.3">│</span>
+        <span id="sb-status" style="font-weight:600;color:var(--green);">✓ Ready</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Modals (injected by JS) -->
+<div id="modal-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  iCode PWA — Main Application
+// ═══════════════════════════════════════════════════════════════
+
+// ── Config ──────────────────────────────────────────────────────
+// IMPORTANT: Replace this with your Cloudflare Worker URL after deploying
+const GITHUB_OAUTH_PROXY = 'https://icode-oauth.YOUR_USERNAME.workers.dev';
+const GITHUB_CLIENT_ID   = 'YOUR_GITHUB_CLIENT_ID'; // Set after creating OAuth App
+
+// ── State ───────────────────────────────────────────────────────
+let state = {
+  files: {
+    'main.js': [
+      "const app = document.getElementById('app');",
+      "let count = 0;",
+      "",
+      "function render() {",
+      "  app.innerHTML = `",
+      "    <div class='card'>",
+      "      <div class='badge'>iCode</div>",
+      "      <h1>Hello from iCode PWA!</h1>",
+      "      <p>Installed on your iPhone \u{1F4F1}</p>",
+      "      <div class='counter'>",
+      "        <button onclick='change(-1)'>-</button>",
+      "        <span class='num'>${count}</span>",
+      "        <button onclick='change(1)'>+</button>",
+      "      </div>",
+      "    </div>",
+      "  `;",
+      "}",
+      "function change(n) { count += n; render(); console.log('count:', count); }",
+      "render();",
+    ].join('\n'),
+    'index.html': [
+      '<!DOCTYPE html>',
+      '<html lang="en">',
+      '<head>',
+      '  <meta charset="UTF-8">',
+      '  <meta name="viewport" content="width=device-width, initial-scale=1.0">',
+      '  <title>My App</title>',
+      '  <link rel="stylesheet" href="styles.css">',
+      '</head>',
+      '<body>',
+      '  <div id="app"></div>',
+      '  <script src="main.js"><\/script>',
+      '</body>',
+      '</html>',
+    ].join('\n'),
+    'styles.css': [
+      '* { box-sizing: border-box; margin: 0; padding: 0; }',
+      'body { font-family: -apple-system, sans-serif; background: #050810; min-height: 100vh; display: flex; align-items: center; justify-content: center; }',
+      '.card { background: #0f172a; border: 1px solid #1e293b; border-radius: 20px; padding: 2.5rem 3rem; text-align: center; box-shadow: 0 40px 80px rgba(0,0,0,.6); }',
+      '.badge { font-size: .7rem; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #38bdf8; margin-bottom: 1rem; }',
+      'h1 { font-size: 1.6rem; color: #f1f5f9; margin-bottom: .4rem; }',
+      'p  { color: #64748b; margin-bottom: 2rem; font-size: .9rem; }',
+      '.counter { display: flex; align-items: center; gap: 1.5rem; justify-content: center; }',
+      '.num { font-size: 2.5rem; font-weight: 800; color: #f1f5f9; min-width: 4rem; }',
+      'button { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #334155; background: #1e293b; color: #94a3b8; font-size: 1.4rem; cursor: pointer; transition: all .15s; }',
+      'button:active { background: #38bdf8; color: #050810; border-color: #38bdf8; }',
+    ].join('\n'),
+  },
+  tabs: ['main.js'],
+  active: 'main.js',
+  dirty: {},
+  view: 'editor',
+  bottomTab: 'terminal',
+  bottomOpen: true,
+  sidePanel: null,
+  theme: 'dark',
+  fontSize: 13,
+  monacoReady: false,
+  autoRun: false,
+  autoFmt: true,
+  github: { token: null, user: null, repos: [], currentRepo: null, currentBranch: 'main' },
+  consoleLogs: [],
+  terminalLines: [],
+};
+
+// Load persisted state from localStorage
+function loadState() {
+  try {
+    const saved = localStorage.getItem('icode-state');
+    if (saved) {
+      const s = JSON.parse(saved);
+      if (s.files)  state.files  = s.files;
+      if (s.tabs)   state.tabs   = s.tabs;
+      if (s.active) state.active = s.active;
+      if (s.theme)  state.theme  = s.theme;
+      if (s.fontSize) state.fontSize = s.fontSize;
+      if (s.github?.token) state.github.token = s.github.token;
+      if (s.github?.user)  state.github.user  = s.github.user;
+    }
+  } catch(e) { console.warn('State load failed:', e); }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('icode-state', JSON.stringify({
+      files: state.files,
+      tabs: state.tabs,
+      active: state.active,
+      theme: state.theme,
+      fontSize: state.fontSize,
+      github: { token: state.github.token, user: state.github.user },
+    }));
+  } catch(e) {}
+}
+
+// ── Monaco HTML (built once) ────────────────────────────────────
+const MONACO_HTML = `<!DOCTYPE html>
+<html><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>*{margin:0;padding:0;box-sizing:border-box;}html,body,#c{width:100%;height:100%;overflow:hidden;}#l{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#060910;color:#38bdf8;font-family:'JetBrains Mono',monospace;font-size:13px;gap:14px;}.sp{width:32px;height:32px;border:2px solid #1e3a5f;border-top-color:#38bdf8;border-radius:50%;animation:spin .8s linear infinite;}@keyframes spin{to{transform:rotate(360deg);}}</style>
+</head><body>
+<div id="l"><div class="sp"></div><span>Loading Monaco...</span></div>
+<div id="c" style="display:none;width:100%;height:100%"></div>
+<script>
+var ed=null,pending=[];
+function apply(d){
+  if(!ed)return;
+  if(d.type==='set-value'&&ed.getValue()!==d.value){var p=ed.getPosition(),s=ed.getSelection();ed.setValue(d.value);if(p)ed.setPosition(p);if(s)ed.setSelection(s);}
+  if(d.type==='set-language')monaco.editor.setModelLanguage(ed.getModel(),d.language);
+  if(d.type==='set-theme'){var m={'vs-dark':'icode-dark','vs':'icode-light','monokai':'icode-monokai'};monaco.editor.setTheme(m[d.theme]||'icode-dark');}
+  if(d.type==='set-fontsize')ed.updateOptions({fontSize:d.size,lineHeight:Math.round(d.size*1.65)});
+  if(d.type==='find')ed.trigger('','actions.find',{});
+  if(d.type==='format')ed.trigger('','editor.action.formatDocument',{});
+  if(d.type==='focus')ed.focus();
+}
+window.addEventListener('message',function(e){var d=e.data;if(!d||!d.type)return;if(!ed){pending.push(d);return;}apply(d);});
+var s=document.createElement('script');
+s.src='https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js';
+s.onload=function(){
+  require.config({paths:{vs:'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs'}});
+  require(['vs/editor/editor.main'],function(){
+    monaco.editor.defineTheme('icode-dark',{base:'vs-dark',inherit:true,rules:[{token:'comment',foreground:'6a9955',fontStyle:'italic'},{token:'keyword',foreground:'569cd6'},{token:'string',foreground:'ce9178'},{token:'number',foreground:'b5cea8'},{token:'type',foreground:'4ec9b0'},{token:'function',foreground:'dcdcaa'},{token:'variable',foreground:'9cdcfe'},{token:'tag',foreground:'4ec9b0'},{token:'attribute.name',foreground:'9cdcfe'},{token:'delimiter.bracket',foreground:'ffd700'}],colors:{'editor.background':'#060910','editor.foreground':'#c8d8ea','editorLineNumber.foreground':'#2a4060','editorLineNumber.activeForeground':'#38bdf8','editor.selectionBackground':'#1e3a5f','editor.lineHighlightBackground':'#0d1520','editorCursor.foreground':'#38bdf8','editorSuggestWidget.background':'#0c1118','editorSuggestWidget.border':'#1e3a5f','editorSuggestWidget.selectedBackground':'#1e3a5f','editor.findMatchBackground':'#2d4a6b','editorWidget.background':'#0c1118','editorWidget.border':'#1e3a5f','input.background':'#101720','input.border':'#1e3a5f','scrollbarSlider.background':'#1e3a5f88','editorBracketMatch.border':'#38bdf8'}});
+    monaco.editor.defineTheme('icode-light',{base:'vs',inherit:true,rules:[],colors:{'editor.background':'#fafbfc','editorLineNumber.foreground':'#b0bac6','editorLineNumber.activeForeground':'#0284c7','editor.lineHighlightBackground':'#f0f4f8'}});
+    monaco.editor.defineTheme('icode-monokai',{base:'vs-dark',inherit:true,rules:[{token:'keyword',foreground:'f92672'},{token:'string',foreground:'e6db74'},{token:'number',foreground:'ae81ff'},{token:'comment',foreground:'75715e',fontStyle:'italic'},{token:'function',foreground:'a6e22e'},{token:'type',foreground:'66d9ef'}],colors:{'editor.background':'#1a1b1e','editorLineNumber.foreground':'#3c3d42','editorLineNumber.activeForeground':'#a6e22e','editor.selectionBackground':'#49483e','editor.lineHighlightBackground':'#232425','editorCursor.foreground':'#f8f8f0','editorWidget.background':'#222428','editorSuggestWidget.background':'#222428','editorSuggestWidget.border':'#363a40','editorSuggestWidget.selectedBackground':'#363a40'}});
+    monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({noSemanticValidation:false,noSyntaxValidation:false});
+    monaco.languages.typescript.javascriptDefaults.setCompilerOptions({target:monaco.languages.typescript.ScriptTarget.ES2020,allowNonTsExtensions:true,jsx:monaco.languages.typescript.JsxEmit.React,allowJs:true});
+    ed=monaco.editor.create(document.getElementById('c'),{value:'',language:'javascript',theme:'icode-dark',fontSize:13,fontFamily:"'JetBrains Mono','Fira Code',monospace",fontLigatures:true,lineHeight:22,minimap:{enabled:false},scrollBeyondLastLine:false,wordWrap:'off',automaticLayout:true,tabSize:2,insertSpaces:true,renderLineHighlight:'line',cursorBlinking:'smooth',cursorSmoothCaretAnimation:'on',smoothScrolling:true,contextmenu:false,fixedOverflowWidgets:true,padding:{top:10,bottom:10},suggest:{showKeywords:true,showSnippets:true,showMethods:true,showFunctions:true,showVariables:true,insertMode:'replace',preview:true},quickSuggestions:{other:true,comments:false,strings:false},acceptSuggestionOnEnter:'on',tabCompletion:'on',formatOnPaste:true,autoClosingBrackets:'always',autoClosingQuotes:'always',autoSurround:'languageDefined',bracketPairColorization:{enabled:true},guides:{bracketPairs:true,indentation:true},scrollbar:{vertical:'auto',horizontal:'auto',verticalScrollbarSize:6,horizontalScrollbarSize:6},overviewRulerBorder:false,renderWhitespace:'none'});
+    var t;ed.onDidChangeModelContent(function(){clearTimeout(t);t=setTimeout(function(){window.parent.postMessage({type:'monaco-change',value:ed.getValue()},'*');},200);});
+    ed.addCommand(monaco.KeyMod.CtrlCmd|monaco.KeyCode.KeyS,function(){window.parent.postMessage({type:'monaco-save',value:ed.getValue()},'*');});
+    document.getElementById('l').style.display='none';
+    document.getElementById('c').style.display='block';
+    ed.focus();
+    pending.forEach(function(d){apply(d);});pending=[];
+    window.parent.postMessage({type:'monaco-ready'},'*');
+  });
+};
+s.onerror=function(){document.getElementById('l').innerHTML='<div style="color:#f87171;text-align:center;padding:20px;font-size:12px">Failed to load Monaco.<br>Check internet connection.</div>';};
+document.head.appendChild(s);
+<\/script></body></html>`;
+
+// ── Ext config ───────────────────────────────────────────────────
+const EXT_COLOR = {jsx:'#61dafb',js:'#f7df1e',css:'#38bdf8',html:'#fb7185',json:'#4ade80',md:'#a78bfa',ts:'#60a5fa',py:'#f97316'};
+const EXT_LABEL = {jsx:'JSX',js:'JS',css:'CSS',html:'HTML',json:'JSON',md:'MD',ts:'TS',py:'PY'};
+const MONACO_LANG = {js:'javascript',jsx:'javascript',ts:'typescript',css:'css',html:'html',json:'json',md:'markdown',py:'python'};
+const getExt = n => (n||'').split('.').pop()||'js';
+
+const SYM_GROUPS = [
+  {label:'Brackets', syms:['{ }','[ ]','( )','< >']},
+  {label:'Operators', syms:['=>','===','!==','&&','||','??','++','--']},
+  {label:'Punct', syms:[';',':','.','`','!','?','@',',']},
+  {label:'Snippets', syms:['// ','if ()','for ()','() =>','async ','return ','const ','console.log()']},
+];
+let symGroupIdx = 0;
+
+const CMDS = {
+  help:'run    run project\nls     list files\nclear  clear terminal\nnode -v  node version\nnpm -v   npm version',
+  ls: () => Object.keys(state.files).join('   '),
+  'node -v':'v20.11.0','npm -v':'10.2.4',
+  'npm install':'Packages installed ✓ (simulated)\nConnect backend for real execution',
+  'npm run dev':'Dev server started ✓ (simulated)\nConnect backend for real execution',
+};
+
+// ── Init ─────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  loadState();
+  initMonaco();
+  renderTabs();
+  renderFileList();
+  renderSymBar();
+  setTheme(state.theme, false);
+  renderTermLine('#38bdf8', 'iCode Terminal v2.0  ⚡ Monaco');
+  renderTermLine('#334155', '─────────────────────────────────');
+  renderTermLine('#4a6070', "type 'help' for commands");
+  updateStatusBar();
+  // Handle OAuth callback
+  handleOAuthCallback();
+  // Register service worker for PWA
+  registerSW();
+});
+
+// ── Monaco ───────────────────────────────────────────────────────
+const monacoFrame = document.getElementById('monaco-frame');
+
+function initMonaco() {
+  monacoFrame.srcdoc = MONACO_HTML;
+}
+
+function sendMonaco(msg) {
+  monacoFrame.contentWindow?.postMessage(msg, '*');
+}
+
+window.addEventListener('message', e => {
+  const d = e.data; if (!d?.type) return;
+  if (d.type === 'monaco-ready') {
+    state.monacoReady = true;
+    document.getElementById('monaco-status').textContent = 'Monaco ✓';
+    document.getElementById('monaco-status').style.color = 'var(--green)';
+    document.getElementById('sb-monaco').textContent = 'Monaco ✓';
+    document.getElementById('sb-monaco').style.color = 'var(--green)';
+    // Push current file
+    sendMonaco({type:'set-value', value: state.files[state.active]||''});
+    sendMonaco({type:'set-language', language: MONACO_LANG[getExt(state.active)]||'plaintext'});
+    sendMonaco({type:'set-theme', theme: getMonacoTheme()});
+    sendMonaco({type:'set-fontsize', size: state.fontSize});
+    renderTermLine('#34d399', '✓ Monaco Editor ready');
+  }
+  if (d.type === 'monaco-change') {
+    state.files[state.active] = d.value;
+    state.dirty[state.active] = true;
+    updateSavePill();
+    saveState();
+    if (state.autoRun) scheduleAutoRun();
+  }
+  if (d.type === 'monaco-save') {
+    state.files[state.active] = d.value;
+    state.dirty[state.active] = false;
+    updateSavePill();
+    saveState();
+    renderTermLine('#34d399', '✓ Saved: ' + state.active);
+    toast('✓ Saved ' + state.active);
+  }
+  if (d.type === 'console-log') {
+    state.consoleLogs.push({level: d.level, msg: d.msg});
+    renderConsoleLog(d.level, d.msg);
+  }
+  if (d.type === 'preview-error') {
+    renderConsoleLog('error', d.msg);
+  }
+});
+
+// ── View management ──────────────────────────────────────────────
+function setView(v) {
+  state.view = v;
+  const ew = document.getElementById('editor-wrap');
+  const pw = document.getElementById('preview-wrap');
+  ew.style.display = v === 'preview' ? 'none' : 'flex';
+  pw.style.display = v === 'editor'  ? 'none' : 'flex';
+  // In split mode both are half width
+  if (v === 'split') {
+    ew.style.flex = '0 0 50%';
+    pw.style.flex = '1';
+  } else {
+    ew.style.flex = '1';
+    pw.style.flex = '1';
+  }
+  ['editor','preview','split'].forEach(id => {
+    const b = document.getElementById('vb-'+id);
+    b.className = 'pill ' + (id === v ? 'on' : 'off');
+  });
+}
+
+// ── File management ──────────────────────────────────────────────
+function openFile(name) {
+  if (!state.tabs.includes(name)) state.tabs.push(name);
+  state.active = name;
+  if (state.monacoReady) {
+    sendMonaco({type:'set-value', value: state.files[name]||''});
+    sendMonaco({type:'set-language', language: MONACO_LANG[getExt(name)]||'plaintext'});
+  }
+  renderTabs();
+  renderFileList();
+  updateStatusBar();
+  updateSavePill();
+  closeSidebar();
+  saveState();
+}
+
+function renderTabs() {
+  const el = document.getElementById('tabs');
+  el.innerHTML = '';
+  state.tabs.forEach(f => {
+    const ex = getExt(f);
+    const isA = f === state.active;
+    const d = document.createElement('div');
+    d.onclick = () => openFile(f);
+    d.style.cssText = `display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;flex-shrink:0;cursor:pointer;background:${isA?'var(--surf2)':'transparent'};border:1px solid ${isA?'var(--muted)':'transparent'};font-size:12px;color:${isA?'var(--text)':'var(--dim)'};transition:all .13s;`;
+    d.innerHTML = `
+      <span style="width:7px;height:7px;border-radius:50%;background:${EXT_COLOR[ex]||'#888'};flex-shrink:0;display:block;"></span>
+      ${f}
+      ${state.dirty[f] ? '<span style="width:5px;height:5px;border-radius:50%;background:var(--amber);flex-shrink:0;display:block;"></span>' : ''}
+      <span onclick="closeTab(event,'${f}')" style="color:var(--dim);margin-left:1px;display:flex;opacity:.6;font-size:12px;line-height:1;">✕</span>
+    `;
+    el.appendChild(d);
+  });
+}
+
+function closeTab(e, f) {
+  e.stopPropagation();
+  state.tabs = state.tabs.filter(t => t !== f);
+  if (state.active === f) state.active = state.tabs[state.tabs.length-1] || Object.keys(state.files)[0] || '';
+  renderTabs(); renderFileList(); openFile(state.active);
+}
+
+function renderFileList() {
+  const el = document.getElementById('file-list');
+  if (!el) return;
+  let html = `<div style="display:flex;align-items:center;gap:5px;padding:4px 12px 4px 10px;font-size:12px;color:var(--dim);">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+    <span style="margin-left:2px;">my-app</span>
+  </div>`;
+  Object.keys(state.files).forEach(f => {
+    const ex = getExt(f);
+    const isA = f === state.active;
+    html += `<div class="file-item ${isA?'active':''}" onclick="openFile('${f}')" oncontextmenu="showFileCtx(event,'${f}')" style="touch-action:none;" ontouchstart="startLongPress(event,'${f}')">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${EXT_COLOR[ex]||'var(--dim)'}" stroke-width="1.6" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6"/></svg>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f}</span>
+      <span class="tag" style="color:${EXT_COLOR[ex]||'var(--dim)'};">${EXT_LABEL[ex]||ex.toUpperCase()}</span>
+      ${state.dirty[f]?'<span style="width:5px;height:5px;border-radius:50%;background:var(--amber);display:block;"></span>':''}
+    </div>`;
+  });
+  html += `<div style="padding:8px 12px;margin-top:2px;">
+    <button onclick="showNewFileModal()" style="width:100%;display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;border:1px dashed var(--muted);background:transparent;color:var(--dim);font-size:12px;cursor:pointer;font-family:var(--font);justify-content:center;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> New File
+    </button>
+  </div>`;
+  el.innerHTML = html;
+}
+
+// Long press for context menu on iOS
+let longPressTimer = null;
+function startLongPress(e, f) {
+  longPressTimer = setTimeout(() => showFileCtx(e, f), 500);
+  const up = () => { clearTimeout(longPressTimer); window.removeEventListener('touchend', up); };
+  window.addEventListener('touchend', up);
+}
+function showFileCtx(e, f) {
+  e.preventDefault();
+  showModal(`
+    <div class="modal-title">${f}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="gh-btn primary" onclick="closeModal();openFile('${f}')">Open</button>
+      <button class="gh-btn primary" onclick="closeModal();showRenameModal('${f}')">Rename</button>
+      <button class="gh-btn danger" onclick="closeModal();confirmDelete('${f}')">Delete</button>
+    </div>
+  `);
+}
+
+function showNewFileModal() {
+  showModal(`
+    <div class="modal-title">New File</div>
+    <input class="modal-input" id="new-file-input" placeholder="filename.js" autocapitalize="off" autocorrect="off">
+    <div class="modal-row">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-ok" onclick="createFile()">Create</button>
+    </div>
+  `);
+  setTimeout(() => document.getElementById('new-file-input')?.focus(), 100);
+}
+function createFile() {
+  const n = document.getElementById('new-file-input')?.value.trim();
+  if (!n || state.files[n]) return;
+  state.files[n] = '';
+  state.tabs.push(n);
+  closeModal(); openFile(n); saveState();
+  toast('✓ Created ' + n);
+}
+function showRenameModal(f) {
+  showModal(`
+    <div class="modal-title">Rename: ${f}</div>
+    <input class="modal-input" id="rename-input" value="${f}" autocapitalize="off" autocorrect="off">
+    <div class="modal-row">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-ok" onclick="doRename('${f}')">Rename</button>
+    </div>
+  `);
+}
+function doRename(old) {
+  const n = document.getElementById('rename-input')?.value.trim();
+  if (!n || state.files[n]) return;
+  const upd = {}; Object.keys(state.files).forEach(k => { upd[k===old?n:k] = state.files[k]; });
+  state.files = upd;
+  state.tabs = state.tabs.map(t => t===old?n:t);
+  if (state.active === old) state.active = n;
+  closeModal(); renderTabs(); renderFileList(); openFile(state.active); saveState();
+}
+function confirmDelete(f) {
+  showModal(`
+    <div class="modal-title">Delete File</div>
+    <div style="font-size:13px;color:var(--dim);margin-bottom:16px;line-height:1.7;">Delete <span style="color:var(--red);font-weight:700;">${f}</span>? Cannot be undone.</div>
+    <div class="modal-row">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-del" onclick="doDelete('${f}')">Delete</button>
+    </div>
+  `);
+}
+function doDelete(f) {
+  delete state.files[f];
+  state.tabs = state.tabs.filter(t => t!==f);
+  if (state.active === f) state.active = state.tabs[state.tabs.length-1] || Object.keys(state.files)[0] || '';
+  closeModal(); renderTabs(); renderFileList(); openFile(state.active); saveState();
+  toast('Deleted ' + f);
+}
+
+// ── Symbol bar ───────────────────────────────────────────────────
+let symSwipeStartX = null;
+function renderSymBar() {
+  const g = SYM_GROUPS[symGroupIdx];
+  const el = document.getElementById('symbar');
+  const dots = SYM_GROUPS.map((_,i) =>
+    `<div style="width:${i===symGroupIdx?14:5}px;height:4px;border-radius:2px;background:${i===symGroupIdx?'var(--ac)':'var(--muted)'};transition:all .2s;"></div>`
+  ).join('');
+  el.innerHTML = `
+    <span style="font-size:9px;color:var(--dim);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:4px;flex-shrink:0;">${g.label}</span>
+    <div style="display:flex;gap:3px;margin-right:8px;flex-shrink:0;">${dots}</div>
+    <div style="display:flex;gap:4px;flex:1;overflow-x:auto;scrollbar-width:none;">
+      ${g.syms.map(s=>`<button class="sym-btn" onpointerdown="e=>{e.preventDefault();insertSym('${s.trim()}')}">${s}</button>`).join('')}
+    </div>
+    <div style="display:flex;gap:2px;margin-left:4px;flex-shrink:0;">
+      <button onclick="changeSymGroup(-1)" style="background:transparent;border:none;color:${symGroupIdx===0?'var(--muted)':'var(--dim)'};display:flex;padding:2px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>
+      </button>
+      <button onclick="changeSymGroup(1)" style="background:transparent;border:none;color:${symGroupIdx===SYM_GROUPS.length-1?'var(--muted)':'var(--dim)'};display:flex;padding:2px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+  `;
+  // Fix sym btn onclick (template literal issue)
+  el.querySelectorAll('.sym-btn').forEach((btn, i) => {
+    btn.onpointerdown = (e) => { e.preventDefault(); insertSym(g.syms[i].trim()); };
+  });
+  // Swipe to change group
+  el.onpointerdown = e => { symSwipeStartX = e.clientX; };
+  el.onpointerup = e => {
+    if (symSwipeStartX === null) return;
+    const dx = e.clientX - symSwipeStartX;
+    if (Math.abs(dx) > 40) changeSymGroup(dx < 0 ? 1 : -1);
+    symSwipeStartX = null;
+  };
+}
+function changeSymGroup(dir) {
+  symGroupIdx = Math.max(0, Math.min(SYM_GROUPS.length-1, symGroupIdx+dir));
+  renderSymBar();
+}
+function insertSym(s) {
+  sendMonaco({type:'focus'});
+  // Monaco doesn't have a direct insert API via postMessage — trigger via keyboard simulation
+  monacoFrame.contentWindow?.postMessage({type:'insert-text', text:s}, '*');
+}
+
+// ── Run / Preview ────────────────────────────────────────────────
+let autoRunTimer = null;
+function scheduleAutoRun() {
+  clearTimeout(autoRunTimer);
+  autoRunTimer = setTimeout(handleRun, 1400);
+}
+function toggleAutoRun(cb) {
+  state.autoRun = cb.checked;
+}
+function handleRun() {
+  const doc = buildPreviewDoc();
+  document.getElementById('preview-frame').srcdoc = doc;
+  state.consoleLogs = [];
+  document.getElementById('console-out').innerHTML = '';
+  setView(state.view === 'editor' ? 'split' : state.view);
+  setBottomTab('console');
+  renderTermLine('var(--green)', '▶ Running...');
+  renderTermLine('var(--dim)', '  compiled: ' + Object.keys(state.files).join(' + '));
+}
+
+function buildPreviewDoc() {
+  let html = state.files['index.html'] || '<html><head></head><body><div id="app"></div></body></html>';
+  const js  = state.files['main.js']   || '';
+  const css = state.files['styles.css']|| '';
+  const intercept = `<script>(function(){var _l=console.log,_e=console.error,_w=console.warn;function s(lv,a){var m=Array.from(a).map(function(x){try{return typeof x==='object'?JSON.stringify(x,null,2):String(x);}catch(e){return String(x);}}).join(' ');window.parent.postMessage({type:'console-log',level:lv,msg:m},'*');}console.log=function(){s('log',arguments);_l.apply(console,arguments);};console.error=function(){s('error',arguments);_e.apply(console,arguments);};console.warn=function(){s('warn',arguments);_w.apply(console,arguments);};window.onerror=function(m,src,l){s('error','Error: '+m+' (line '+l+')');window.parent.postMessage({type:'preview-error',msg:m},'*');return true;};})()\n<\/script>`;
+  if (/<\/head>/i.test(html)) html = html.replace(/<\/head>/i, intercept+'<style>'+css+'</style></head>');
+  else html = intercept+'<style>'+css+'</style>'+html;
+  if (/<script[^>]*src=["']main\.js["'][^>]*><\/script>/i.test(html))
+    html = html.replace(/<script[^>]*src=["']main\.js["'][^>]*><\/script>/i, '<script>try{'+js+'}catch(e){console.error(e.message);}<\/script>');
+  else html = html.replace(/<\/body>/i, '<script>try{'+js+'}catch(e){console.error(e.message);}<\/script></body>');
+  return html;
+}
+
+// ── Terminal ──────────────────────────────────────────────────────
+function renderTermLine(color, text) {
+  const el = document.getElementById('terminal-out');
+  const d = document.createElement('div');
+  d.style.cssText = `line-height:19px;white-space:pre-wrap;color:${color};margin-bottom:1px;`;
+  d.textContent = text;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+function renderConsoleLog(level, msg) {
+  const el = document.getElementById('console-out');
+  const colors = {error:'var(--red)',warn:'var(--amber)',info:'var(--ac)',log:'var(--text)'};
+  const d = document.createElement('div');
+  d.style.cssText = `display:flex;align-items:flex-start;gap:8px;padding:3px 12px;border-left:2px solid ${level!=='log'?colors[level]:'transparent'};`;
+  d.innerHTML = `<span style="font-size:10px;color:${colors[level]||'var(--text)'};font-weight:700;margin-top:2px;flex-shrink:0;min-width:36px;text-transform:uppercase;">${level}</span><span style="color:${colors[level]||'var(--text)'};white-space:pre-wrap;word-break:break-all;flex:1;line-height:17px;font-size:12px;">${msg}</span>`;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+  // Badge
+  if (level === 'error' || level === 'warn') {
+    const badge = document.getElementById('console-badge');
+    const count = parseInt(badge.textContent||'0') + 1;
+    badge.textContent = count;
+    badge.style.display = state.bottomTab === 'console' ? 'none' : 'inline';
+  }
+}
+function runCmd() {
+  const inp = document.getElementById('term-input');
+  const c = inp.value.trim(); inp.value = '';
+  if (!c) return;
+  if (c === 'clear') { document.getElementById('terminal-out').innerHTML = ''; return; }
+  if (c === 'run')   { handleRun(); return; }
+  renderTermLine('var(--text)', '$ ' + c);
+  setTimeout(() => {
+    const out = typeof CMDS[c] === 'function' ? CMDS[c]() : CMDS[c];
+    renderTermLine('var(--dim)', out || 'bash: ' + c + ': command not found');
+  }, 200);
+}
+function setBottomTab(t) {
+  state.bottomTab = t;
+  document.getElementById('terminal-out').style.display = t==='terminal' ? 'block' : 'none';
+  document.getElementById('console-out').style.display  = t==='console'  ? 'block' : 'none';
+  document.getElementById('term-input-row').style.display = t==='terminal' ? 'flex' : 'none';
+  document.getElementById('pt-terminal').className = 'pill ' + (t==='terminal'?'on':'off');
+  document.getElementById('pt-console').className  = 'pill ' + (t==='console' ?'on':'off');
+  if (t === 'console') { document.getElementById('console-badge').style.display = 'none'; document.getElementById('console-badge').textContent = '0'; }
+}
+function clearBottom() {
+  if (state.bottomTab === 'terminal') document.getElementById('terminal-out').innerHTML = '';
+  else { document.getElementById('console-out').innerHTML = ''; document.getElementById('console-badge').textContent='0'; document.getElementById('console-badge').style.display='none'; }
+}
+function toggleBottomPanel() {
+  const bp = document.getElementById('bottom-panel');
+  state.bottomOpen = !state.bottomOpen;
+  bp.style.display = state.bottomOpen ? 'flex' : 'none';
+}
+
+// ── Sidebar ───────────────────────────────────────────────────────
+function togglePanel(p) {
+  if (state.sidePanel === p) { closeSidebar(); return; }
+  state.sidePanel = p;
+  document.getElementById('sidebar').style.display = 'flex';
+  document.getElementById('sidebar-label').textContent =
+    p==='files'?'Explorer':p==='github'?'GitHub':p==='git'?'Source Control':'Settings';
+  const sc = document.getElementById('sidebar-content');
+  if (p === 'files') { document.getElementById('file-list') ? renderFileList() : (sc.id='file-list', renderFileList()); sc.innerHTML = ''; sc.id='file-list'; renderFileList(); }
+  else if (p === 'github') { sc.id='gh-panel'; sc.className=''; renderGitHubPanel(); }
+  else if (p === 'git')    { sc.id=''; renderGitPanel(sc); }
+  ['files','github','git'].forEach(id => {
+    const b = document.getElementById('btn-'+id);
+    if(b) b.className = 'act-btn ' + (id===p?'on':'off');
+  });
+  sc.style.display = 'block';
+}
+function closeSidebar() {
+  state.sidePanel = null;
+  document.getElementById('sidebar').style.display = 'none';
+  ['files','github','git'].forEach(id => { const b=document.getElementById('btn-'+id); if(b) b.className='act-btn off'; });
+}
+
+// ── GitHub OAuth ──────────────────────────────────────────────────
+function githubLogin() {
+  const redirectUri = encodeURIComponent(window.location.origin + window.location.pathname);
+  const scope = encodeURIComponent('repo read:user');
+  const url = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${redirectUri}&scope=${scope}&state=icode`;
+  window.location.href = url;
+}
+
+async function handleOAuthCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const st   = params.get('state');
+  if (!code || st !== 'icode') return;
+  // Clean URL
+  window.history.replaceState({}, '', window.location.pathname);
+  toast('🔐 Authenticating with GitHub...');
+  try {
+    // Exchange code for token via our Cloudflare Worker proxy
+    const res = await fetch(`${GITHUB_OAUTH_PROXY}/callback?code=${code}`);
+    const data = await res.json();
+    if (!data.access_token) throw new Error(data.error || 'No token received');
+    state.github.token = data.access_token;
+    await fetchGitHubUser();
+    saveState();
+    togglePanel('github');
+    toast('✓ Connected to GitHub!');
+  } catch (e) {
+    toast('✗ Auth failed: ' + e.message);
+  }
+}
+
+async function fetchGitHubUser() {
+  if (!state.github.token) return;
+  const res = await ghFetch('/user');
+  state.github.user = await res.json();
+  updateStatusBar();
+}
+
+async function fetchRepos() {
+  if (!state.github.token) return [];
+  const res = await ghFetch('/user/repos?sort=updated&per_page=30');
+  state.github.repos = await res.json();
+  return state.github.repos;
+}
+
+function ghFetch(endpoint, opts={}) {
+  return fetch('https://api.github.com' + endpoint, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + state.github.token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(opts.headers||{}),
+    },
+  });
+}
+
+async function cloneRepo(owner, repo, branch='main') {
+  toast('⬇ Loading ' + repo + '...');
+  try {
+    // Get file tree
+    const treeRes = await ghFetch(`/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`);
+    const tree    = await treeRes.json();
+    const files   = tree.tree?.filter(f => f.type==='blob' && ['js','jsx','ts','tsx','html','css','json','md'].some(e=>f.path.endsWith('.'+e))) || [];
+    if (files.length === 0) throw new Error('No supported files found');
+    // Load file contents (up to 10 files for MVP)
+    const toLoad = files.slice(0, 10);
+    const newFiles = {};
+    await Promise.all(toLoad.map(async f => {
+      const r = await ghFetch(`/repos/${owner}/${repo}/contents/${f.path}?ref=${branch}`);
+      const d = await r.json();
+      newFiles[f.path] = atob(d.content.replace(/\n/g,''));
+    }));
+    state.files = newFiles;
+    state.tabs  = [toLoad[0].path];
+    state.active = toLoad[0].path;
+    state.github.currentRepo = `${owner}/${repo}`;
+    state.github.currentBranch = branch;
+    openFile(state.active);
+    renderFileList();
+    saveState();
+    renderGitHubPanel();
+    toast(`✓ Loaded ${Object.keys(newFiles).length} files from ${repo}`);
+  } catch (e) {
+    toast('✗ ' + e.message);
+  }
+}
+
+async function pushToRepo() {
+  const repo = state.github.currentRepo;
+  if (!repo || !state.github.token) { toast('No repo selected'); return; }
+  const [owner, name] = repo.split('/');
+  const branch = state.github.currentBranch || 'main';
+  toast('⬆ Pushing to ' + repo + '...');
+  try {
+    let pushed = 0;
+    for (const [path, content] of Object.entries(state.files)) {
+      // Get current file sha (needed for update)
+      let sha;
+      try {
+        const r = await ghFetch(`/repos/${owner}/${name}/contents/${path}?ref=${branch}`);
+        const d = await r.json(); sha = d.sha;
+      } catch {}
+      const body = { message: 'Update ' + path + ' via iCode', content: btoa(unescape(encodeURIComponent(content))), branch };
+      if (sha) body.sha = sha;
+      await ghFetch(`/repos/${owner}/${name}/contents/${path}`, {
+        method: 'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body),
+      });
+      pushed++;
+    }
+    toast(`✓ Pushed ${pushed} file${pushed!==1?'s':''} to GitHub`);
+    renderTermLine('var(--green)', `✓ Pushed ${pushed} file(s) to ${repo}`);
+  } catch(e) { toast('✗ Push failed: ' + e.message); }
+}
+
+function renderGitHubPanel() {
+  const el = document.getElementById('gh-panel') || document.getElementById('sidebar-content');
+  if (!el) return;
+  if (!state.github.token || !state.github.user) {
+    el.innerHTML = `
+      <div style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:12px;color:var(--dim);line-height:1.6;">Connect your GitHub account to clone repos, push code, and sync your projects.</div>
+        <button class="gh-btn primary" style="width:100%;justify-content:center;" onclick="githubLogin()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+          Login with GitHub
+        </button>
+        <div style="font-size:10.5px;color:var(--muted);text-align:center;line-height:1.5;">You'll be redirected to GitHub to authorize iCode</div>
+      </div>`;
+    return;
+  }
+  const u = state.github.user;
+  el.innerHTML = `
+    <div style="padding:10px 14px;display:flex;flex-direction:column;gap:10px;">
+      <div class="gh-user">
+        <img src="${u.avatar_url}" class="gh-avatar" alt="">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:var(--text);">${u.name||u.login}</div>
+          <div style="font-size:11px;color:var(--dim);">@${u.login}</div>
+        </div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:4px;">
+          <div class="status-dot green"></div>
+          <span style="font-size:10.5px;color:var(--green);">Connected</span>
+        </div>
+      </div>
+      ${state.github.currentRepo ? `
+        <div style="padding:8px 10px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.15);border-radius:8px;">
+          <div style="font-size:11px;color:var(--dim);">Current repo</div>
+          <div style="font-size:13px;font-weight:600;color:var(--ac);margin-top:2px;">${state.github.currentRepo}</div>
+          <div style="font-size:10.5px;color:var(--dim);margin-top:1px;">⎇ ${state.github.currentBranch}</div>
+        </div>
+        <button class="gh-btn green" style="width:100%;justify-content:center;" onclick="pushToRepo()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/></svg>
+          Push Changes
+        </button>` : ''}
+      <button class="gh-btn primary" style="width:100%;justify-content:center;" onclick="loadRepos()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>
+        Browse Repos
+      </button>
+      <div id="repo-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      <button class="gh-btn danger" style="width:100%;justify-content:center;margin-top:4px;" onclick="githubLogout()">Disconnect</button>
+    </div>`;
+}
+
+async function loadRepos() {
+  toast('Loading repos...');
+  await fetchRepos();
+  const el = document.getElementById('repo-list');
+  if (!el) return;
+  el.innerHTML = state.github.repos.map(r => `
+    <div class="repo-item" onclick="cloneRepo('${r.owner.login}','${r.name}','${r.default_branch||'main'}')">
+      <div class="repo-name">${r.name}</div>
+      ${r.description ? `<div class="repo-desc">${r.description.slice(0,60)}</div>` : ''}
+      <div class="repo-meta">
+        <span>${r.language||'—'}</span>
+        <span>⭐ ${r.stargazers_count}</span>
+        <span>${r.private?'🔒 Private':'Public'}</span>
+      </div>
+    </div>
+  `).join('') || '<div style="font-size:12px;color:var(--dim);text-align:center;padding:12px;">No repos found</div>';
+  toast('');
+}
+
+function githubLogout() {
+  state.github = {token:null,user:null,repos:[],currentRepo:null,currentBranch:'main'};
+  saveState(); renderGitHubPanel(); updateStatusBar();
+  toast('Disconnected from GitHub');
+}
+
+function renderGitPanel(el) {
+  const changed = Object.keys(state.dirty).filter(k=>state.dirty[k]);
+  el.innerHTML = `
+    <div style="padding:8px 14px;display:flex;flex-direction:column;gap:8px;">
+      <div style="font-size:10px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;">Changes</div>
+      ${changed.length===0 ? '<div style="font-size:12px;color:var(--dim);">No pending changes</div>' :
+        changed.map(f=>`<div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--amber);"><span style="font-size:10px;font-weight:700;">M</span>${f}</div>`).join('')}
+      <button class="gh-btn accent" style="width:100%;justify-content:center;margin-top:4px;" onclick="pushToRepo()">
+        Commit &amp; Push
+      </button>
+      <div style="font-size:10px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;margin-top:4px;">Branch</div>
+      <div style="font-size:12px;color:var(--green);">⎇ ${state.github.currentBranch||'main'}</div>
+    </div>`;
+}
+
+// ── Theme ──────────────────────────────────────────────────────────
+const THEMES = {
+  dark:    {bg:'#060910',surf:'#0c1118',surf2:'#101720',bd:'#141f2e',muted:'#1e3348',dim:'#3d5472',text:'#c8d8ea',ac:'#38bdf8',green:'#34d399',amber:'#fbbf24',red:'#f87171',sbg:'#093554',sfg:'#7ab8d8',monaco:'vs-dark'},
+  light:   {bg:'#f0f2f5',surf:'#ffffff',surf2:'#e8edf2',bd:'#d0d8e4',muted:'#b8c4d0',dim:'#6b7c90',text:'#1a2535',ac:'#0284c7',green:'#059669',amber:'#d97706',red:'#dc2626',sbg:'#0369a1',sfg:'#e0f2fe',monaco:'vs'},
+  monokai: {bg:'#1a1b1e',surf:'#222428',surf2:'#272a2e',bd:'#2d3035',muted:'#363a40',dim:'#5c6370',text:'#f8f8f2',ac:'#a6e22e',green:'#a6e22e',amber:'#e6db74',red:'#f92672',sbg:'#111213',sfg:'#75715e',monaco:'vs-dark'},
+};
+function getMonacoTheme() { return THEMES[state.theme]?.monaco || 'vs-dark'; }
+function setTheme(t, send=true) {
+  state.theme = t;
+  const T = THEMES[t];
+  const root = document.documentElement;
+  Object.entries({bg:T.bg,surf:T.surf,surf2:T.surf2,bd:T.bd,muted:T.muted,dim:T.dim,text:T.text,ac:T.ac,green:T.green,amber:T.amber,red:T.red,sbg:T.sbg,sfg:T.sfg}).forEach(([k,v])=>root.style.setProperty('--'+k,v));
+  if (send) sendMonaco({type:'set-theme', theme:T.monaco});
+  ['dark','light','monokai'].forEach(th => {
+    const b = document.getElementById('th-'+th);
+    if(b) b.className = 'act-btn ' + (th===t?'on':'off');
+  });
+  saveState();
+}
+
+// ── Font size ──────────────────────────────────────────────────────
+function changeFontSize(d) {
+  state.fontSize = Math.max(10, Math.min(22, state.fontSize + d));
+  sendMonaco({type:'set-fontsize', size:state.fontSize});
+  document.getElementById('sb-fontsize').textContent = state.fontSize + 'px';
+  saveState();
+}
+
+// ── Save / UI updates ─────────────────────────────────────────────
+function saveActive() {
+  state.dirty[state.active] = false;
+  updateSavePill();
+  renderTabs();
+  saveState();
+  toast('✓ Saved');
+}
+function updateSavePill() {
+  const p = document.getElementById('save-pill');
+  const d = state.dirty[state.active];
+  p.className = 'save-pill ' + (d?'dirty':'clean');
+  p.innerHTML = d
+    ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg> Unsaved`
+    : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg> Saved`;
+  renderTabs();
+}
+function updateStatusBar() {
+  const ext = getExt(state.active);
+  document.getElementById('sb-lang').textContent = (EXT_LABEL[ext]||ext.toUpperCase());
+  document.getElementById('sb-lang').style.color = EXT_COLOR[ext]||'var(--sfg)';
+  document.getElementById('sb-fontsize').textContent = state.fontSize+'px';
+  document.getElementById('sb-gh').textContent = state.github.user ? '@'+state.github.user.login : 'Not connected';
+  document.getElementById('sb-gh').style.color = state.github.user ? 'var(--green)' : 'var(--dim)';
+}
+
+// ── Shortcuts modal ───────────────────────────────────────────────
+function showShortcuts() {
+  const shortcuts = [
+    ['Cmd+S','Save file'],['Cmd+F','Find in editor'],['Cmd+H','Find & Replace'],
+    ['Cmd+/','Toggle comment'],['Cmd+D','Select next match'],['Alt+↑/↓','Move line'],
+    ['Tab','Indent / autocomplete'],['Run button','Compile & preview'],
+    ['Long-press file','Rename / Delete'],['Swipe symbol bar','Switch symbol groups'],
+  ];
+  showModal(`
+    <div class="modal-title">Keyboard Shortcuts</div>
+    <div style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;">
+      ${shortcuts.map(([k,d])=>`
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid var(--bd);">
+          <span style="font-size:11.5px;color:var(--dim);">${d}</span>
+          <span style="font-size:10.5px;color:var(--ac);background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.15);border-radius:5px;padding:2px 7px;font-weight:600;white-space:nowrap;margin-left:8px;">${k}</span>
+        </div>`).join('')}
+    </div>
+    <button class="btn-ok" style="width:100%;margin-top:12px;" onclick="closeModal()">Done</button>
+  `);
+}
+
+// ── Modal helpers ──────────────────────────────────────────────────
+function showModal(html) {
+  const c = document.getElementById('modal-container');
+  c.innerHTML = `<div class="modal-bg" onclick="closeModal()"><div class="modal fu" onclick="event.stopPropagation()">${html}</div></div>`;
+}
+function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+
+// ── Toast ──────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  if (!msg) { el.style.display='none'; return; }
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display='none', 2500);
+}
+
+// ── PWA Service Worker ─────────────────────────────────────────────
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      console.log('SW registered:', reg.scope);
+    }).catch(err => {
+      console.warn('SW registration failed:', err);
+    });
+  }
+}
+</script>
+</body>
+</html>
